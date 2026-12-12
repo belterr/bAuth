@@ -1,0 +1,48 @@
+name: release
+
+# Pushing a tag like v1.2.0 builds the jars and publishes them as a GitHub release,
+# with that version's section of CHANGELOG.md as the notes.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Check the tag against gradle.properties
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          PROJECT="$(sed -n 's/^version=//p' gradle.properties)"
+          if [ "$VERSION" != "$PROJECT" ]; then
+            echo "The tag says $VERSION but gradle.properties says $PROJECT."
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      - run: ./gradlew build
+      - name: Collect the jars and the release notes
+        run: |
+          mkdir dist
+          cp "paper/build/libs/bAuth-$VERSION.jar" \
+             "velocity/build/libs/bAuth-Velocity-$VERSION.jar" \
+             "authme-bridge/build/libs/bAuth-AuthMeBridge-$VERSION.jar" \
+             "api/build/libs/bauth-api-$VERSION.jar" dist/
+          (cd dist && sha256sum *.jar > SHA256SUMS.txt)
+          awk -v v="## $VERSION" '$0 == v { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then
+            echo "CHANGELOG.md has no section for $VERSION."
+            exit 1
+          fi
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "bAuth $VERSION" --notes-file notes.md --verify-tag
