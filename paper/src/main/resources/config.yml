@@ -1,0 +1,220 @@
+# bAuth configuration.
+
+# Message language: en (English) or es (Spanish). Texts can be edited in
+# plugins/bAuth/lang/<code>.yml. For another language, create its file there and set its code.
+language: en
+
+# How players authenticate:
+#   dialog:  with a dialog before entering the world (recommended).
+#   classic: they enter the world without a session and use /login or /register. Until then they
+#            cannot move, chat, use commands or interact.
+mode: dialog
+
+storage:
+  # Where accounts are stored: sqlite, mysql, mariadb or postgresql.
+  #   sqlite: a file in plugins/bAuth/bauth.db. Nothing else to set up.
+  #   mysql, mariadb, postgresql: a database server, so several servers can share the accounts.
+  # Limbo inventories (classic mode) always stay in the local bauth.db file, because they
+  # belong to this server's player data.
+  # When switching from sqlite to a database server, run /bauth import sqlite in the console to
+  # copy the existing accounts; until then those names are free in the new database.
+  type: sqlite
+  host: localhost
+  # 0 uses the default port: 3306 for mysql and mariadb, 5432 for postgresql.
+  port: 0
+  database: bauth
+  username: bauth
+  password: ''
+  # Prefix of the table names in the database server.
+  table-prefix: bauth_
+  # Extra connection properties for the driver, for example:
+  #   properties:
+  #     sslMode: REQUIRED      (mysql, mariadb)
+  #     sslmode: require       (postgresql)
+  properties: {}
+
+premium:
+  # Lets players with a premium (paid) Minecraft account turn on premium login with /premium: from
+  # then on they join without a password, and only the official launcher signed in to that account
+  # can join with their name. The server stays in offline mode; bAuth asks Mojang to verify only
+  # the names that turned it on. A player keeps their UUID and data when they turn it on.
+  # Names without an account are not checked with Mojang unless protect-names is on, so offline
+  # players can still register them.
+  # Behind a proxy it only works in network mode (see network below), where the proxy verifies.
+  enabled: true
+  # Protects premium names that have no account yet: when a new name joins, bAuth asks Mojang
+  # whether a premium account has it. If so, only the official launcher signed in to that account
+  # can take it, and it gets an account without a password; other players are told to choose
+  # another name. Accounts that already exist are not affected. While Mojang cannot answer, new
+  # names cannot join (existing accounts can). In network mode the proxy does this:
+  # premium.protect-names must have the same value in the proxy's config.yml.
+  # With it on (or with by-address), a premium player who changes their name on Mojang keeps their
+  # account: the first time they join with the new name, the account takes it, with the same UUID,
+  # data and password, and the old name is free for anyone. With it off, the new name is a new player.
+  protect-names: false
+  # The UUID of accounts created as premium (with protect-names or by-address): offline (the one
+  # the server gives the name, as for everyone else), mojang (the Mojang account's own, as on an
+  # online-mode server: use it if your players' data comes from one) or random. It is chosen when
+  # the account is created and never changes: accounts that already exist, and accounts that turn
+  # /premium on, keep theirs. In network mode the proxy chooses it: set it in the proxy's config.yml.
+  uuid-type: offline
+  # Names by join address, instead of /premium. It needs a domain with two addresses pointing to
+  # this server, for example premium.example.com and example.com. Players who join through a
+  # premium address must be verified by Mojang (official launcher) and join without a password;
+  # everyone else joins as offline, with the offline tag added to the name they typed: "Notch"
+  # through example.com is "Notch+". So no offline player can take a premium player's name.
+  # Turning this on renames every offline player: their name and UUID change, so they start with
+  # a new account and new player data. /premium and /offline are not available while it is on.
+  # Not available in network mode yet.
+  by-address:
+    enabled: false
+    # Addresses for premium players, as regular expressions matched against the whole address
+    # (without the port), ignoring case. Any other address, a numeric IP included, is offline.
+    premium-addresses:
+      - "premium\\.example\\.com"
+    # Added to premium names; may be empty. Up to 4 letters, digits or _.
+    premium-tag: ""
+    # Added to offline names: 1 to 4 letters, digits, _, + or -, with at least one + or - (Mojang
+    # names never have them). A name that would pass 16 characters with it cannot join.
+    offline-tag: "+"
+    # suffix (Notch+) or prefix (+Notch), for both tags.
+    position: suffix
+
+two-factor:
+  # Lets players add a second step to their login with /2fa: a code from an authenticator app
+  # (Google Authenticator, Aegis, 2FAS...). Turning it off here hides /2fa; accounts that already
+  # have it keep asking for the code.
+  enabled: true
+  # When the code is asked: "new-ip" (when the IP differs from the last login) or "always".
+  # Rejoining with a session never asks for it.
+  ask: new-ip
+  # The name authenticator apps show next to the player's name.
+  issuer: Minecraft
+
+email:
+  # Players can link an email to recover their account with /recover and to use it for two-step
+  # verification. Needs an SMTP server; test it from the console with /bauth email-test <address>.
+  enabled: false
+  host: smtp.example.com
+  port: 587
+  # starttls (usually port 587), ssl (usually 465) or none (only for a server on this machine).
+  security: starttls
+  username: ""
+  password: ""
+  from: "Minecraft server <no-reply@example.com>"
+  # How many accounts can link the same email.
+  max-accounts: 1
+
+discord:
+  # Players can link their Discord account to recover their account with /recover and to use it for
+  # two-step verification: a bot sends them the codes by direct message. Create a bot in the Discord
+  # developer portal, invite it to your Discord server and paste its token here. Players must share
+  # that server with the bot and accept direct messages from its members.
+  enabled: false
+  token: ""
+  # ID of your Discord server, to find players by username with /account discord <username>.
+  # Without it, players must give their numeric user ID.
+  guild-id: ""
+  # How many accounts can link the same Discord account.
+  max-accounts: 1
+
+link:
+  # What every account must have linked before playing: none, email, discord or any (either one).
+  # A logged-in player without it can only use /account until they link it, and is disconnected
+  # when the time runs out. Existing accounts are asked at their next login. The channel must be
+  # enabled above.
+  required: none
+  # Minutes to link it. Keep it at 3 or more: reading the code sent by email or Discord takes time.
+  time-limit-minutes: 10
+
+network:
+  # Only for servers behind a Velocity proxy that runs bAuth-Velocity. A player who logged in on
+  # one server of the network then moves to the others without logging in again, until they leave
+  # the proxy. Needs, on every server of the network:
+  #   - Velocity's modern forwarding (proxies.velocity in config/paper-global.yml);
+  #   - the same accounts: a MySQL, MariaDB or PostgreSQL database shared by all of them;
+  #   - a copy of plugins/bauth/network.key from the proxy, as plugins/bAuth/network.key.
+  # The server does not start if the first or the last is missing. In this mode the proxy verifies
+  # premium players with Mojang: premium.enabled must have the same value here and in the proxy's
+  # config.yml. If it is on here and off there, premium accounts cannot join.
+  enabled: false
+  # Optional, with network mode on. Through Redis, the servers of the network tell each other when
+  # an account is deleted or its password replaced, so a player on another server is disconnected
+  # (deleted account) and no server keeps a session for rejoining with the old password. Without it,
+  # only the server where that happens does so. Every server needs the same settings. Redis keeps
+  # nothing: a server that is disconnected from it misses what happens meanwhile. If Redis is down,
+  # the server keeps running and tries again.
+  redis:
+    enabled: false
+    host: 127.0.0.1
+    port: 6379
+    # Leave empty for Redis without a password; username only for Redis 6 users (ACL).
+    username: ""
+    password: ""
+    # TLS (rediss://), with the server's certificate checked against the host name.
+    ssl: false
+    channel: bauth
+
+bedrock:
+  # Bedrock players confirmed by Floodgate join without a password. A new name gets an account
+  # without a password, linked to that Bedrock player. A name that already has an account asks for
+  # its password once, and then is linked too. Needs Floodgate: on this server, or, in network mode,
+  # on the proxy (the proxy tells this server which players Floodgate confirmed).
+  auto-login: true
+
+password:
+  # Minimum and maximum password length.
+  min-length: 8
+  max-length: 64
+
+login:
+  # Seconds the player has to register or log in before being disconnected.
+  timeout-seconds: 45
+  # Wrong passwords allowed per connection.
+  max-attempts: 3
+
+session:
+  # Minutes during which a player who leaves while logged in can rejoin from the same IP
+  # without a password. 0 disables it. A server restart clears these sessions.
+  # Note: anyone sharing the IP (same home, same network) could join with that name in that window.
+  minutes: 10
+
+security:
+  # Password attempts allowed per IP per minute, across all its connections.
+  attempts-per-minute: 10
+  # Accounts that can be registered from the same IP. 0 removes the limit.
+  max-accounts-per-ip: 3
+  # IPs exempt from that limit, for example an internet cafe or a test machine.
+  ip-limit-exempt: []
+  # Emails or Discord messages with a code (to link, unlink or recover an account) that one IP can
+  # ask for in 10 minutes.
+  codes-per-ip: 5
+
+# Regular expression a Java player name must match.
+# Not applied to Bedrock players confirmed by Floodgate.
+name-pattern: '^[a-zA-Z0-9_]{3,16}$'
+
+classic:
+  # Show a title and an action bar countdown until the player logs in.
+  titles: true
+  limbo:
+    # Empty the inventory of players without a session until they log in. It is saved in the
+    # database first and given back on login, also after a server crash.
+    enabled: true
+    # Send players without a session to the spawn of the main world and bring them back on login.
+    teleport-to-spawn: true
+    # Players without a session and everyone else do not see each other, in the world or in the
+    # tab list, until they log in. Independent of "enabled".
+    hide-players: true
+    # Show players without a session full health and hunger and no experience instead of their
+    # own. Only what their client shows changes. Independent of "enabled".
+    hide-stats: true
+  # Sounds played to the player: when asked to log in, register or enter a code, after a wrong
+  # password or code, and on logging in. Minecraft sound names; "" plays none.
+  sounds:
+    enabled: true
+    prompt: block.note_block.pling
+    failure: entity.villager.no
+    success: entity.player.levelup
+  # Commands that can be used without a session in classic mode, besides /login and /register.
+  allowed-commands: []

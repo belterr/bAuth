@@ -1,0 +1,25 @@
+[versions]
+bouncycastle = "1.87"
+floodgate = "2.2.5-SNAPSHOT"
+placeholderapi = "2.12.3"
+# The version shipped with Paper 26.3; only compiled against.
+log4j = "2.26.0"
+# The MySQL driver is the one Paper 26.3 ships; PostgreSQL is downloaded through plugin.yml.
+mysql = "9.2.0"
+postgresql = "42.7.15"
+# Email: Paper downloads Angus Mail through plugin.yml; the plugin compiles against the API only.
+angus-mail = "2.0.5"
+jakarta-mail = "2.1.5"
+# The proxy for network mode.
+velocity = "4.3.1"
+
+[libraries]
+bouncycastle = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
+log4j-core = { module = "org.apache.logging.log4j:log4j-core", version.ref = "log4j" }
+mysql = { module = "com.mysql:mysql-connector-j", version.ref = "mysql" }
+postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
+angus-mail = { module = "org.eclipse.angus:angus-mail", version.ref = "angus-mail" }
+jakarta-mail-api = { module = "jakarta.mail:jakarta.mail-api", version.ref = "jakarta-mail" }
+velocity-api = { module = "com.velocitypowered:velocity-api", version.ref = "velocity" }
+floodgate-api = { module = "org.geysermc.floodgate:api", version.ref = "floodgate" }
+placeholderapi = { module = "me.clip:placeholderapi", version.ref = "placeholderapi" }

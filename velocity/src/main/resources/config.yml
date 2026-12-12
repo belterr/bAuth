@@ -1,0 +1,52 @@
+# bAuth-Velocity: network mode, on the proxy.
+#
+# With it, a player logs in once on any server of the network and then moves between servers
+# without logging in again, until they leave the proxy. Every backend server needs bAuth with
+# network.enabled: true, Velocity's modern forwarding, the same account database, and a copy of the
+# network.key file of this folder (created on the first start) as plugins/bAuth/network.key.
+# Anyone with that file can let players in without a password: keep it private.
+
+# Servers where a player who has not logged in yet may be (names from velocity.toml). They must run
+# bAuth. Empty: any server, so every server must run bAuth.
+auth-servers: []
+
+# Language of the messages the proxy itself shows: en or es.
+language: en
+
+premium:
+  # Premium login (/premium on the backends) behind this proxy. The proxy asks Mojang to verify the
+  # names whose account turned it on, as an online-mode server would, and tells the backend in a
+  # signed ticket; a premium account joins without a password, and only from the official launcher
+  # signed in to that account. The proxy stays in offline mode for everyone else, and players keep
+  # their UUID. Needs the storage section below. When it is on, keep premium.enabled: true on
+  # the backends; when it is off, set it to false there too, or premium accounts cannot join.
+  enabled: false
+  # Protects premium names that have no account yet: the proxy asks Mojang about every new name, and
+  # one that a premium account has can only be taken by the official launcher signed in to that
+  # account, which gets an account without a password. Other players are told to choose another
+  # name. Accounts that already exist are not affected. While Mojang cannot answer, new names cannot
+  # join. Set premium.protect-names to the same value on the backends.
+  # With it on, a premium player who changes their name on Mojang keeps their account, UUID and data
+  # under the new name, and the old name is free for anyone.
+  protect-names: false
+  # The UUID of accounts created as premium (with protect-names): offline (the one an offline-mode
+  # server gives the name, as for everyone else), mojang (the Mojang account's own: use it if your
+  # players' data comes from an online-mode network) or random. It is chosen when the account is
+  # created and never changes: existing accounts, and accounts that turn /premium on, keep theirs.
+  # In network mode only this one counts, not the backends'.
+  uuid-type: offline
+
+# The account database the backend servers share, with the same settings as in their config.yml
+# (mysql, mariadb or postgresql). Only needed for premium login: the proxy reads which names are
+# premium, and turns off a /premium request whose verification failed. Like a backend, it creates
+# or upgrades the tables on start, so update the proxy plugin together with the backends.
+#storage:
+#  type: mariadb
+#  host: localhost
+#  # 0 uses the default port: 3306 for mysql and mariadb, 5432 for postgresql.
+#  port: 0
+#  database: bauth
+#  username: bauth
+#  password: ''
+#  table-prefix: bauth_
+#  properties: {}

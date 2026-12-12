@@ -1,0 +1,9 @@
+name: bAuth-AuthMeBridge
+version: '${version}'
+main: fr.xephi.authme.AuthMe
+api-version: '26.3'
+description: AuthMe's API on top of bAuth, for plugins written for AuthMe. Not AuthMe.
+folia-supported: true
+depend: [bAuth]
+# Plugins that depend on AuthMe, or look it up by name, find this one.
+provides: [AuthMe]

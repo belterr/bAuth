@@ -1,0 +1,17 @@
+name: bAuth
+version: '${version}'
+main: dev.belterr.bauth.paper.BAuthPlugin
+api-version: '${apiVersion}'
+description: Free and open-source authentication for Paper and Folia.
+folia-supported: true
+softdepend: [floodgate, PlaceholderAPI]
+
+libraries:
+  - '${bouncycastle}'
+  - '${postgresql}'
+  - '${angusMail}'
+
+permissions:
+  bauth.admin:
+    description: Access to the bAuth admin commands.
+    default: op
