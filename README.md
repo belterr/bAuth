@@ -156,5 +156,5 @@ Needs Java 25. The jars are left in `paper/build/libs`, `velocity/build/libs`, `
 
 <p align="center">
   <img src="assets/mascot.png" alt="The bAuth padlock waving its key" width="140"><br>
-  <sub><a href="LICENSE">MIT license</a> · made by <a href="https://github.com/belterr">belterr</a></sub>
+  <sub><a href="LICENSE">MIT license</a> · made by <a href="https://belterr.dev">belterr</a></sub>
 </p>
