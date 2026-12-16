@@ -1,6 +1,6 @@
 plugins {
     id("xyz.jpenilla.run-paper") version "3.1.0"
-    id("io.papermc.paperweight.userdev") version "2.0.0-beta.24"
+    id("io.papermc.paperweight.userdev")
 }
 
 val minecraftVersion = "26.3"
@@ -27,6 +27,7 @@ dependencies {
     implementation(project(":core"))
     bundle(project(":api"))
     bundle(project(":core"))
+    bundle(project(":paper-26-4", "runtimeElements"))
     // Server internals, for premium logins (Paper has no API to verify one connection with Mojang).
     paperweight.paperDevBundle("26.3.build.258-stable")
     compileOnly(libs.log4j.core)

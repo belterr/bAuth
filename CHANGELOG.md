@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0
+
+Adds Minecraft 26.4. The same jar runs on Paper and Folia 26.3 and on Paper 26.4.
+
+- Premium login works on 26.4, which changed how the connection is encrypted at login.
+- Networks with 26.4 players need Velocity 4.4 or newer, the first that knows 26.4.
+- Paper 26.4 is still in alpha, and there is no Folia 26.4 yet.
+
 ## 1.0.0
 
 First release. For Paper and Folia 26.3 on Java 25, and Velocity 4.3 for networks.
@@ -18,7 +26,7 @@ First release. For Paper and Folia 26.3 on Java 25, and Velocity 4.3 for network
 ### Not included
 
 - Importers for plugins other than AuthMe.
-- Spigot, BungeeCord, Waterfall and Minecraft versions other than 26.3.
+- Spigot, BungeeCord, Waterfall and Minecraft versions other than 26.3 (26.4 came in 1.1.0).
 
 ### Known limits
 

@@ -1,29 +1,25 @@
 package dev.belterr.bauth.paper.premium;
 
+import dev.belterr.bauth.core.premium.LoginEncryption;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.channel.ChannelHandlerContext;
 import io.papermc.paper.adventure.PaperAdventure;
 import io.papermc.paper.network.ChannelInitializeListenerHolder;
-import java.math.BigInteger;
 import java.net.SocketAddress;
-import java.security.KeyPair;
-import java.security.SecureRandom;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.function.Function;
-import javax.crypto.SecretKey;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.minecraft.network.Connection;
 import net.minecraft.network.HandlerNames;
+import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.handshake.ClientIntentionPacket;
-import net.minecraft.network.protocol.login.ClientboundHelloPacket;
 import net.minecraft.network.protocol.login.ServerboundHelloPacket;
 import net.minecraft.network.protocol.login.ServerboundKeyPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerLoginPacketListenerImpl;
-import net.minecraft.util.Crypt;
 import org.slf4j.Logger;
 
 /**
@@ -31,8 +27,8 @@ import org.slf4j.Logger;
  *
  * <p>A handler placed before the server's own packet handler holds back the client's first login
  * packet. If the name has to be verified, it does what an online-mode server does: it sends the
- * encryption request, turns on encryption with the client's key and asks Mojang whether that
- * client joined. Only then does it pass the held packet on, and the server carries on with its
+ * encryption request, checks the client's key, asks Mojang whether that client joined and encrypts
+ * the connection ({@link LoginEncryption}, which depends on the Minecraft version). Only then does it pass the held packet on, and the server carries on with its
  * usual offline login, now over an encrypted connection. The verified profile is handed to
  * {@link Policy#verified}, which sets it in {@code AsyncPlayerPreLoginEvent}.
  *
@@ -138,13 +134,42 @@ public final class PremiumHandshake {
     private final MojangSessions mojang;
     private final Function<String, Component> messages;
     private final Logger logger;
-    private final SecureRandom random = new SecureRandom();
+    private final LoginEncryption.Version version;
 
+    /** Only where {@link #incompatibility} is {@code null}. */
     public PremiumHandshake(Policy policy, MojangSessions mojang, Function<String, Component> messages, Logger logger) {
         this.policy = policy;
         this.mojang = mojang;
         this.messages = messages;
         this.logger = logger;
+        this.version = serverVersion();
+    }
+
+    /** The login of the Minecraft version this server runs, or {@code null} if it is another one. */
+    private static LoginEncryption.Version serverVersion() {
+        ClassLoader loader = PremiumHandshake.class.getClassLoader();
+        if (exists("net.minecraft.util.Crypt", loader)) {
+            return new LoginEncryption26_3.Version();
+        }
+        if (!exists("net.minecraft.util.crypto.SessionKeyExchange", loader)) {
+            return null;
+        }
+        try {
+            // By name: it is compiled against another server than this class.
+            return (LoginEncryption.Version) Class.forName(
+                    "dev.belterr.bauth.paper.premium.v26_4.Version", true, loader).getConstructor().newInstance();
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("The plugin jar is incomplete", e);
+        }
+    }
+
+    private static boolean exists(String name, ClassLoader loader) {
+        try {
+            Class.forName(name, false, loader);
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
     }
 
     /**
@@ -155,8 +180,13 @@ public final class PremiumHandshake {
         if (MinecraftServer.getServer().usesAuthentication()) {
             return "the server is in online mode, so every player is already verified by Mojang";
         }
+        LoginEncryption.Version version = serverVersion();
+        if (version == null) {
+            return "this version of bAuth does not know the login of Minecraft "
+                    + org.bukkit.Bukkit.getMinecraftVersion();
+        }
         if (io.papermc.paper.configuration.GlobalConfiguration.get().proxies.velocity.enabled
-                || org.spigotmc.SpigotConfig.bungee) {
+                || version.behindBungeeCord()) {
             return "the server is behind a proxy; premium login has to be done by the proxy";
         }
         return null;
@@ -177,7 +207,7 @@ public final class PremiumHandshake {
         }
     }
 
-    private enum State { WAITING_HELLO, DECIDING, WAITING_KEY, CHECKING, DONE }
+    private enum State { WAITING_HELLO, DECIDING, WAITING_KEY, CHECKING, ENCRYPTING, DONE }
 
     private final class Handler extends ChannelInboundHandlerAdapter {
 
@@ -189,7 +219,7 @@ public final class PremiumHandshake {
         private String joinName;
         private Reason reason = Reason.ACCOUNT;
         private Mode mode = Mode.OFFLINE;
-        private byte[] challenge;
+        private LoginEncryption encryption;
 
         @Override
         public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
@@ -211,6 +241,7 @@ public final class PremiumHandshake {
                         kick(ctx, "kick.internal");
                     }
                 }
+                case ENCRYPTING -> onEncrypted(ctx, msg);
                 case DECIDING, CHECKING -> kick(ctx, "kick.internal"); // The client must wait for us.
                 case DONE -> ctx.fireChannelRead(msg);
             }
@@ -244,26 +275,17 @@ public final class PremiumHandshake {
                     passOn(ctx);
                     return;
                 }
-                challenge = new byte[4];
-                random.nextBytes(challenge);
+                encryption = version.start();
                 state = State.WAITING_KEY;
-                KeyPair keys = MinecraftServer.getServer().getKeyPair();
-                connection(ctx).send(new ClientboundHelloPacket("", keys.getPublic().getEncoded(), challenge, true));
+                connection(ctx).send((Packet<?>) encryption.request());
             }));
         }
 
         private void onKey(ChannelHandlerContext ctx, ServerboundKeyPacket packet) {
             state = State.CHECKING;
-            KeyPair keys = MinecraftServer.getServer().getKeyPair();
             String serverId;
             try {
-                if (!packet.isChallengeValid(challenge, keys.getPrivate())) {
-                    kick(ctx, "kick.internal");
-                    return;
-                }
-                SecretKey secret = packet.getSecretKey(keys.getPrivate());
-                serverId = new BigInteger(Crypt.digestData("", keys.getPublic(), secret)).toString(16);
-                connection(ctx).setEncryptionKey(secret);
+                serverId = encryption.answer(connection(ctx), packet, hello.name());
             } catch (Exception e) {
                 logger.warn("Encryption handshake with {} failed: {}", hello.name(), e.toString());
                 kick(ctx, "kick.internal");
@@ -286,9 +308,8 @@ public final class PremiumHandshake {
                         case PREMIUM_NAME -> "kick.premium-name";
                     });
                 } else {
-                    state = State.DONE;
                     policy.verified(address, name, profile.get());
-                    passOn(ctx);
+                    encryptAndPassOn(ctx);
                 }
             }));
         }
@@ -298,10 +319,32 @@ public final class PremiumHandshake {
             state = State.DONE;
             policy.failed(hello.name(), failedMode, reason, failure);
             if (failedMode == Mode.TRIAL) {
-                passOn(ctx); // Carries on as an offline login, now encrypted.
+                encryptAndPassOn(ctx); // Carries on as an offline login, but encrypted.
             } else {
                 kick(ctx, kickKey);
             }
+        }
+
+        private void encryptAndPassOn(ChannelHandlerContext ctx) {
+            Object packet = encryption.turnOn();
+            if (packet == null) {
+                passOn(ctx);
+                return;
+            }
+            state = State.ENCRYPTING;
+            connection(ctx).send((Packet<?>) packet);
+        }
+
+        private void onEncrypted(ChannelHandlerContext ctx, Object msg) {
+            try {
+                if (encryption.confirm(connection(ctx), msg)) {
+                    passOn(ctx);
+                    return;
+                }
+            } catch (Exception e) {
+                logger.warn("Could not encrypt the connection of {}: {}", hello.name(), e.toString());
+            }
+            kick(ctx, "kick.internal");
         }
 
         /**

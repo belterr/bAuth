@@ -4,9 +4,9 @@
 
 <p align="center">
   <a href="https://github.com/belterr/bAuth/actions/workflows/build.yml"><img src="https://github.com/belterr/bAuth/actions/workflows/build.yml/badge.svg" alt="Build"></a>
-  <img src="https://img.shields.io/badge/version-1.0.0-ffc42b" alt="Version 1.0.0">
-  <img src="https://img.shields.io/badge/Paper%20%7C%20Folia-26.3-3c8527" alt="Paper and Folia 26.3">
-  <img src="https://img.shields.io/badge/Velocity-4.3-6f5fe0" alt="Velocity 4.3">
+  <img src="https://img.shields.io/badge/version-1.1.0-ffc42b" alt="Version 1.1.0">
+  <img src="https://img.shields.io/badge/Paper%20%7C%20Folia-26.3%20%7C%2026.4-3c8527" alt="Paper and Folia 26.3, Paper 26.4">
+  <img src="https://img.shields.io/badge/Velocity-4.3%2B-6f5fe0" alt="Velocity 4.3 or newer">
   <img src="https://img.shields.io/badge/Java-25-f47a18" alt="Java 25">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-8793a8" alt="MIT license"></a>
 </p>
@@ -61,9 +61,9 @@ The other jars are optional:
 
 | | Needs |
 |---|---|
-| Server | Paper or Folia 26.3, with `online-mode=false`. Other Minecraft versions are not supported: premium login uses the server's own classes. |
+| Server | Paper or Folia 26.3, or Paper 26.4, with `online-mode=false`. Other Minecraft versions are not supported: premium login uses the server's own classes. Paper 26.4 is still in alpha, and there is no Folia 26.4 yet. |
 | Java | 25 |
-| Network (optional) | Velocity 4.3 with modern forwarding, and a shared MySQL, MariaDB or PostgreSQL database |
+| Network (optional) | Velocity 4.3 or newer (4.4 or newer for 26.4 players) with modern forwarding, and a shared MySQL, MariaDB or PostgreSQL database |
 | First start | Internet access: the server downloads some libraries (Bouncy Castle, the PostgreSQL driver and Angus Mail) from Maven Central |
 
 ## Commands
